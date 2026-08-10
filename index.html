@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database-Driven Workflow Engine — Interactive Demo</title>
+<style>
+  :root{
+    --bg:#f5f4ef; --card:#ffffff; --ink:#2c2c2a; --muted:#5f5e5a; --hint:#8a8880;
+    --line:#d3d1c7; --line2:#b4b2a9;
+    --biz:#0f6e56; --biz-bg:#e1f5ee; --biz-bd:#5dcaa5;
+    --eng:#534ab7; --eng-bg:#eeedfe; --eng-bd:#afa9ec;
+    --read-bg:#faeeda; --read-bd:#ef9f27; --read:#ba7517;
+    --write-bg:#e6f1fb; --write-bd:#85b7eb; --write:#185fa5;
+    --side-bg:#fdeef2; --side-bd:#e58aa6; --side:#b23a63;
+    --leave-bg:#fff6e0; --leave-bd:#e6c25a; --leave:#8a6d16;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:1140px;margin:0 auto;padding:24px 20px 70px}
+  h1{font-size:22px;font-weight:600;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 8px}
+  .tagline{font-size:13px;color:var(--eng);background:var(--eng-bg);border:1px solid var(--eng-bd);
+    border-radius:8px;padding:8px 12px;margin:0 0 18px;display:inline-block}
+
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+  button{font:inherit;font-size:13px;border:1px solid var(--line2);background:var(--card);color:var(--ink);
+    padding:7px 12px;border-radius:8px;cursor:pointer;transition:all .15s}
+  button:hover{border-color:var(--ink)}
+  button.primary{background:var(--eng);color:#fff;border-color:var(--eng)}
+  button.primary:hover{opacity:.9}
+  button.leave{border-color:var(--leave-bd);color:var(--leave);background:var(--leave-bg)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+
+  .stepbar{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 16px}
+  .chip{font-size:12px;padding:5px 10px;border-radius:20px;border:1px solid var(--line);color:var(--muted);background:var(--card);cursor:pointer}
+  .chip.active{background:var(--eng);color:#fff;border-color:var(--eng);font-weight:500}
+  .chip.done{background:var(--eng-bg);color:var(--eng);border-color:var(--eng-bd)}
+  .chip.side{border-color:var(--side-bd)}
+  .chip.side.active{background:var(--side);border-color:var(--side)}
+
+  .narr{font-size:14px;background:var(--eng-bg);border:1px solid var(--eng-bd);border-radius:10px;
+    padding:12px 14px;margin-bottom:14px;min-height:44px}
+  .narr.side{background:var(--side-bg);border-color:var(--side-bd)}
+  .narr.leave{background:var(--leave-bg);border-color:var(--leave-bd)}
+
+  .stage{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.stage{grid-template-columns:1fr}}
+  .col h2{font-size:13px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--hint);margin:0 0 10px}
+  .col.biz h2{color:var(--biz)} .col.eng h2{color:var(--eng)}
+
+  .tbl{border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px;margin-bottom:12px;transition:all .35s}
+  .tbl .name{font-size:14px;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .tbl .desc{font-size:12px;color:var(--muted);margin-top:3px}
+  .tbl .data{font-size:12px;color:var(--write);max-height:0;overflow:hidden;opacity:0;transition:all .4s}
+  .tbl.show-data .data{max-height:110px;opacity:1;margin-top:8px}
+  .tbl.biz{border-color:var(--biz-bd)} .tbl.eng{border-color:var(--eng-bd)}
+  .tbl.read{border-color:var(--read-bd);background:var(--read-bg);box-shadow:0 0 0 3px rgba(239,159,39,.18)}
+  .tbl.read .tag{color:var(--read)}
+  .tbl.write{border-color:var(--write-bd);background:var(--write-bg);box-shadow:0 0 0 3px rgba(24,95,165,.18)}
+  .tbl.write .tag{color:var(--write)}
+  .tbl.side-hi{border-color:var(--side-bd);background:var(--side-bg);box-shadow:0 0 0 3px rgba(226,138,166,.2)}
+  .tbl.side-hi .tag{color:var(--side)}
+  .tbl.untouched{opacity:.4}
+  .tag{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:6px;min-height:14px}
+  .pulse{animation:pulse .6s ease}
+  @keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
+
+  .readout{margin-top:16px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:14px 16px}
+  .readout .row{display:flex;gap:10px;font-size:13px;margin:4px 0}
+  .readout .k{color:var(--hint);min-width:180px}
+  .readout .v{font-weight:500;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:12px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:13px;height:13px;border-radius:3px;display:inline-block;border:1px solid}
+  .sw.read{background:var(--read-bg);border-color:var(--read-bd)}
+  .sw.write{background:var(--write-bg);border-color:var(--write-bd)}
+  .sw.side{background:var(--side-bg);border-color:var(--side-bd)}
+  .sw.untouched{background:var(--card);border-color:var(--line);opacity:.5}
+
+  .note{margin-top:16px;font-size:13px;border:1px solid var(--side-bd);background:var(--side-bg);border-radius:10px;padding:12px 14px}
+  .note b{color:var(--side)}
+
+  .about{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+  .about h3{font-size:14px;margin:0 0 8px}
+  .about ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
+  .about li{margin:4px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#eceae2;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Database-Driven Workflow Engine</h1>
+  <p class="sub">An interactive walkthrough of a generic approval engine — shown here running a Leave Request approval.</p>
+  <p class="tagline">The flow lives in the database, not in code. Add steps, actions, or entire processes without redeploying.</p>
+
+  <div class="controls">
+    <button id="prev">‹ Back</button>
+    <button id="next" class="primary">Next action ›</button>
+    <button id="reset">Reset</button>
+    <button id="auto">▶ Auto play</button>
+    <button id="leave" class="leave">🏖 Simulate: approver on leave</button>
+  </div>
+
+  <div class="stepbar" id="stepbar"></div>
+  <div class="narr" id="narr"></div>
+
+  <div class="stage">
+    <div class="col biz">
+      <h2>Business tables (the request)</h2>
+      <div class="tbl biz" id="t_req">
+        <div class="name">leave_requests</div>
+        <div class="desc">employee, dates, reason, wf_instance_id</div>
+        <div class="tag"></div><div class="data"></div>
+      </div>
+      <div class="tbl biz" id="t_det">
+        <div class="name">leave_request_details</div>
+        <div class="desc">leave type, days, attachments</div>
+        <div class="tag"></div><div class="data"></div>
+      </div>
+    </div>
+
+    <div class="col eng">
+      <h2>Engine tables (the workflow)</h2>
+      <div class="tbl eng" id="t_trans">
+        <div class="name">wf_step_transitions</div>
+        <div class="desc">rulebook: action → next step</div>
+        <div class="tag"></div><div class="data"></div>
+      </div>
+      <div class="tbl eng" id="t_actor">
+        <div class="name">wf_step_actors</div>
+        <div class="desc">who may act on a step (per instance)</div>
+        <div class="tag"></div><div class="data"></div>
+      </div>
+      <div class="tbl eng" id="t_inst">
+        <div class="name">wf_instances</div>
+        <div class="desc">the request's run — current step + status</div>
+        <div class="tag"></div><div class="data"></div>
+      </div>
+      <div class="tbl eng" id="t_log">
+        <div class="name">wf_step_logs</div>
+        <div class="desc">audit trail — one row per action</div>
+        <div class="tag"></div><div class="data"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="readout">
+    <div class="row"><span class="k">Current step</span><span class="v" id="r_step">—</span></div>
+    <div class="row"><span class="k">Workflow status</span><span class="v" id="r_status">—</span></div>
+    <div class="row"><span class="k">Assigned actor</span><span class="v" id="r_actor">—</span></div>
+    <div class="row"><span class="k">Last logged action</span><span class="v" id="r_log">—</span></div>
+  </div>
+
+  <div class="legend">
+    <span><i class="sw read"></i> Engine reads</span>
+    <span><i class="sw write"></i> Engine writes</span>
+    <span><i class="sw side"></i> Side consultation</span>
+    <span><i class="sw untouched"></i> Untouched</span>
+  </div>
+
+  <div class="note" id="sideNote" style="display:none">
+    <b>Side consultation (no state change):</b> the approver can ask an HR specialist for input without moving the request forward. This runs as a <b>separate engine step</b> — never the request's real current step. It's recorded as an actor assignment plus an audit-log entry, while the request's real run stays parked with the approver. The specialist's comment isn't carried forward to later approvers.
+  </div>
+
+  <div class="about">
+    <h3>What this demonstrates</h3>
+    <ul>
+      <li><b>Config-driven flows</b> — steps, transitions, and permissions live in <code>wf_*</code> tables; changing the process is a data change, not a code change.</li>
+      <li><b>Reusable engine</b> — the same engine can run any approval process (leave, payroll, procurement); the demo just happens to run a leave request.</li>
+      <li><b>Clean separation</b> — business data (<code>leave_requests</code>) stays independent of workflow state (<code>wf_instances</code>); one column links them.</li>
+      <li><b>Full audit trail</b> — every action writes one row to <code>wf_step_logs</code> (who, what, when).</li>
+      <li><b>Edge cases modelled</b> — recall/return, cancel, multiple approvers on one step (any-one approves), acting-person on leave, and a side consultation that never disturbs the main flow.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const steps = [
+  { name:"Submit",
+    narr:"An employee submits a leave request. This is the only action that writes the business tables — and it starts the workflow, landing on Manager Review.",
+    reads:[], writes:["t_req","t_det","t_inst","t_log"],
+    data:{ t_req:"row created · wf_instance_id set", t_det:"leave type, days saved",
+           t_inst:"run created · step = MANAGER_REVIEW", t_log:"+ SUBMIT" },
+    step:"MANAGER_REVIEW", status:"ACTIVE", actor:"Manager", log:"SUBMIT" },
+
+  { name:"Manager asks HR (side consultation)",
+    side:true,
+    narr:"The manager wants HR input before deciding. The request's real run does NOT move — it stays on Manager Review. The engine records an HR-specialist assignment on a separate step and logs the consultation.",
+    reads:["t_trans"], writes:["t_actor","t_log"], sideWrites:["t_actor","t_log"],
+    data:{ t_actor:"HR specialist row added on a separate CONSULTATION step (status = PENDING)",
+           t_log:"+ SENT_FOR_CONSULT (audit only)",
+           t_inst:"unchanged — still MANAGER_REVIEW" },
+    step:"MANAGER_REVIEW (unchanged)", status:"ACTIVE", actor:"HR specialist (side)", log:"SENT_FOR_CONSULT", showSideNote:true },
+
+  { name:"HR responds + comments",
+    side:true,
+    narr:"HR reviews policy and responds with a comment. Their response updates their own actor row and writes an audit log — the request's real run is untouched.",
+    reads:["t_actor"], writes:["t_actor","t_log"], sideWrites:["t_actor","t_log"],
+    data:{ t_actor:"status = RESPONDED · responded date set", t_log:"+ CONSULT_RESPONDED (comment recorded)" },
+    step:"MANAGER_REVIEW (unchanged)", status:"ACTIVE", actor:"HR specialist (side)", log:"CONSULT_RESPONDED", showSideNote:true },
+
+  { name:"Manager approves",
+    narr:"With HR's input in hand, the manager approves. The consultation comment stays on the side step — it is NOT carried forward to the next approver.",
+    reads:["t_trans","t_actor"], writes:["t_inst","t_log","t_actor"],
+    data:{ t_inst:"step → DIRECTOR_REVIEW", t_log:"+ APPROVE", t_actor:"Director assigned to DIRECTOR_REVIEW" },
+    step:"DIRECTOR_REVIEW", status:"ACTIVE", actor:"Director", log:"APPROVE", showSideNote:true },
+
+  { name:"Director approves",
+    narr:"The director signs off. Every action reads the rulebook, checks the actor, moves the step, and writes an audit row.",
+    reads:["t_trans","t_actor"], writes:["t_inst","t_log"],
+    data:{ t_inst:"step → HR_FINAL", t_log:"+ APPROVE" },
+    step:"HR_FINAL", status:"ACTIVE", actor:"HR Office", log:"APPROVE" },
+
+  { name:"HR office finalises",
+    narr:"HR Office is a shared step — one or many users, any one can act. The first to finalise moves it forward.",
+    reads:["t_trans","t_actor"], writes:["t_inst","t_log"],
+    data:{ t_inst:"step → BALANCE_UPDATE", t_log:"+ APPROVE" },
+    step:"BALANCE_UPDATE", status:"ACTIVE", actor:"Payroll", log:"APPROVE" },
+
+  { name:"Update balance → complete",
+    narr:"Final action: leave balance updated, run marked COMPLETED. The request's business data never changed after submit.",
+    reads:["t_trans","t_actor"], writes:["t_inst","t_log"],
+    data:{ t_inst:"status → COMPLETED", t_log:"+ COMPLETE" },
+    step:"—", status:"COMPLETED", actor:"—", log:"COMPLETE" }
+];
+
+const leaveStep = {
+  name:"Approver on leave → acting person",
+  leave:true,
+  narr:"The assigned approver is on leave. The application layer reassigns the step to the acting person — the old actor row is deactivated (status=0), the acting person added (status=1). History is kept; the log always records who actually acts.",
+  reads:["t_actor"], writes:["t_actor"],
+  data:{ t_actor:"old approver row status=0 · acting person added status=1" },
+  step:"(current)", status:"ACTIVE", actor:"Acting approver", log:"(reassigned)" };
+
+const allTbls=["t_req","t_det","t_trans","t_actor","t_inst","t_log"];
+let flow = steps.slice();
+let i=-1, autoTimer=null;
+
+const stepbar=document.getElementById("stepbar");
+function buildChips(){
+  stepbar.innerHTML="";
+  flow.forEach((s,idx)=>{
+    const c=document.createElement("span");
+    c.className="chip"+(s.side?" side":"");
+    c.textContent=(idx+1)+" "+s.name; c.dataset.i=idx;
+    c.onclick=()=>{ stop(); goto(idx); };
+    stepbar.appendChild(c);
+  });
+}
+buildChips();
+
+function clearTables(){
+  allTbls.forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove("read","write","side-hi","untouched","pulse");
+    el.querySelector(".tag").textContent="";
+  });
+}
+
+function render(){
+  clearTables();
+  document.querySelectorAll(".chip").forEach((c,idx)=>{
+    c.classList.toggle("active",idx===i);
+    c.classList.toggle("done",idx<i);
+  });
+
+  const narrEl=document.getElementById("narr");
+  narrEl.className="narr";
+
+  if(i<0){
+    narrEl.textContent="Press “Next action” to begin. The side-consultation steps (pink) show how an approver can seek input without moving the request. Try “Simulate: approver on leave” too.";
+    document.getElementById("r_step").textContent="—";
+    document.getElementById("r_status").textContent="not started";
+    document.getElementById("r_actor").textContent="—";
+    document.getElementById("r_log").textContent="—";
+    allTbls.forEach(id=>document.getElementById(id).classList.remove("show-data"));
+    document.getElementById("sideNote").style.display="none";
+    return;
+  }
+
+  const s=flow[i];
+  narrEl.textContent=s.narr;
+  if(s.side) narrEl.classList.add("side");
+  if(s.leave) narrEl.classList.add("leave");
+
+  const sideWrites = s.sideWrites || [];
+  s.reads.forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.add("read","pulse");
+    el.querySelector(".tag").textContent="reads";
+  });
+  s.writes.forEach(id=>{
+    const el=document.getElementById(id);
+    const isSide = sideWrites.includes(id);
+    el.classList.add(isSide ? "side-hi" : "write","pulse");
+    el.querySelector(".tag").textContent = isSide ? "side write" : "writes";
+    if(s.data && s.data[id]!==undefined){
+      el.classList.add("show-data");
+      el.querySelector(".data").textContent=s.data[id];
+    }
+  });
+  if(s.side && s.data && s.data.t_inst!==undefined && !s.writes.includes("t_inst")){
+    const el=document.getElementById("t_inst");
+    el.classList.add("show-data");
+    el.querySelector(".data").textContent=s.data.t_inst;
+  }
+  allTbls.forEach(id=>{
+    if(!s.reads.includes(id) && !s.writes.includes(id)){
+      const el=document.getElementById(id);
+      el.classList.add("untouched");
+      el.querySelector(".tag").textContent="untouched";
+    }
+  });
+
+  document.getElementById("r_step").textContent=s.step;
+  document.getElementById("r_status").textContent=s.status;
+  document.getElementById("r_actor").textContent=s.actor;
+  document.getElementById("r_log").textContent=s.log;
+  document.getElementById("sideNote").style.display = s.showSideNote ? "block" : "none";
+
+  document.getElementById("prev").disabled=(i<=0);
+  document.getElementById("next").disabled=(i>=flow.length-1);
+}
+
+function goto(n){ i=Math.max(-1,Math.min(flow.length-1,n)); render(); }
+function next(){ if(i<flow.length-1){ i++; render(); } }
+function prev(){ if(i>0){ i--; render(); } else { i=-1; render(); } }
+function reset(){ stop(); flow=steps.slice(); buildChips(); i=-1;
+  allTbls.forEach(id=>{ const el=document.getElementById(id);
+    el.classList.remove("show-data"); el.querySelector(".data").textContent=""; });
+  render();
+}
+function stop(){ if(autoTimer){ clearInterval(autoTimer); autoTimer=null;
+  document.getElementById("auto").textContent="▶ Auto play"; } }
+
+document.getElementById("next").onclick=()=>{ stop(); next(); };
+document.getElementById("prev").onclick=()=>{ stop(); prev(); };
+document.getElementById("reset").onclick=reset;
+document.getElementById("auto").onclick=()=>{
+  if(autoTimer){ stop(); return; }
+  document.getElementById("auto").textContent="⏸ Pause";
+  if(i>=flow.length-1) reset();
+  autoTimer=setInterval(()=>{ if(i>=flow.length-1){ stop(); } else { next(); } },5000);
+};
+document.getElementById("leave").onclick=()=>{
+  stop();
+  const at = Math.max(i,0)+1;
+  if(!flow[at] || !flow[at].leave){
+    flow.splice(at,0,leaveStep);
+    buildChips();
+  }
+  goto(at);
+};
+
+reset();
+</script>
+</body>
+</html>
