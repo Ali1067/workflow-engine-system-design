@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Workflow Assistant — Spring AI + RAG</title>
+<style>
+  :root{
+    --bg:#0d0b1a; --bg2:#141130; --card:#1a1636; --card2:#221d47;
+    --ink:#eae8f7; --muted:#a9a4cc; --hint:#7c76a8;
+    --line:#2e2857; --line2:#413a72;
+    --ai:#8b7cff; --ai2:#b3a6ff; --ai-glow:rgba(139,124,255,.35);
+    --accent:#33d6a6; --accent-bg:rgba(51,214,166,.12);
+    --amber:#ffb454; --amber-bg:rgba(255,180,84,.12);
+    --pink:#ff77aa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 70% -10%,#241c52 0%,var(--bg) 55%);color:var(--ink);line-height:1.55;min-height:100vh}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 70px}
+
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--ai2);background:var(--card);border:1px solid var(--ai);
+    padding:5px 12px;border-radius:20px;box-shadow:0 0 24px var(--ai-glow)}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--ai2);box-shadow:0 0 8px var(--ai2);animation:blink 1.6s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{font-size:27px;font-weight:700;margin:14px 0 6px;letter-spacing:-.01em}
+  h1 .grad{background:linear-gradient(90deg,var(--ai2),var(--accent));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--muted);font-size:15px;margin:0 0 22px;max-width:680px}
+
+  .pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:0 0 26px}
+  @media(max-width:720px){.pipe{grid-template-columns:1fr 1fr}}
+  .node{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:12px 12px;text-align:center;position:relative;transition:all .3s}
+  .node .ic{font-size:20px}
+  .node .t{font-size:12.5px;font-weight:600;margin-top:5px}
+  .node .d{font-size:11px;color:var(--hint);margin-top:2px}
+  .node.lit{border-color:var(--ai);box-shadow:0 0 20px var(--ai-glow);background:var(--card2)}
+  .node.lit .t{color:var(--ai2)}
+
+  .demo{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}
+  @media(max-width:820px){.demo{grid-template-columns:1fr}}
+
+  .chat{background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:16px;min-height:420px;display:flex;flex-direction:column}
+  .chat h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--hint);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .stream{flex:1;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+  .msg{max-width:88%;padding:10px 13px;border-radius:14px;font-size:14px;animation:rise .35s ease}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg.user{align-self:flex-end;background:var(--card2);border:1px solid var(--line2);border-bottom-right-radius:4px}
+  .msg.ai{align-self:flex-start;background:linear-gradient(180deg,rgba(139,124,255,.14),rgba(139,124,255,.06));
+    border:1px solid var(--ai);border-bottom-left-radius:4px;box-shadow:0 0 20px var(--ai-glow)}
+  .msg.ai .who{font-size:11px;font-weight:700;color:var(--ai2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+  .msg .cited{margin-top:8px;font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:7px}
+  .msg .cited b{color:var(--accent)}
+  .typing{display:inline-flex;gap:4px;padding:4px 0}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--ai2);animation:tp 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s} .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes tp{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}
+
+  .asks{margin-top:12px;display:flex;flex-wrap:wrap;gap:7px}
+  .ask{font-size:12.5px;color:var(--ai2);background:var(--card2);border:1px solid var(--ai);border-radius:18px;padding:6px 12px;cursor:pointer;transition:all .15s}
+  .ask:hover{background:var(--ai);color:#fff;box-shadow:0 0 16px var(--ai-glow)}
+  .ask:disabled{opacity:.4;cursor:not-allowed}
+
+  .side{display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:15px}
+  .panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--hint);margin:0 0 10px}
+  .ret{font-size:12.5px;padding:8px 10px;border-radius:9px;border:1px solid var(--line2);margin-bottom:7px;background:var(--bg2);transition:all .3s;opacity:.5}
+  .ret.hit{opacity:1;border-color:var(--accent);background:var(--accent-bg);box-shadow:0 0 14px rgba(51,214,166,.15)}
+  .ret .src{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent)}
+  .ret .txt{color:var(--muted);margin-top:2px}
+
+  .stack{display:flex;flex-wrap:wrap;gap:7px}
+  .tech{font-size:11.5px;color:var(--ink);background:var(--card2);border:1px solid var(--line2);border-radius:7px;padding:5px 9px}
+  .tech b{color:var(--ai2)}
+
+  .foot{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+  .foot h3{font-size:14px;margin:0 0 10px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:720px){.grid2{grid-template-columns:1fr}}
+  .feat{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:13px 15px}
+  .feat .ic{font-size:18px} .feat .t{font-weight:600;font-size:13.5px;margin:5px 0 3px}
+  .feat .d{font-size:12.5px;color:var(--muted)}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--card2);padding:1px 5px;border-radius:4px;color:var(--ai2)}
+
+  .runbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+  .runbar button{font:inherit;font-size:13px;border:1px solid var(--line2);background:var(--card);color:var(--ink);
+    padding:7px 13px;border-radius:8px;cursor:pointer;transition:all .15s}
+  .runbar button:hover{border-color:var(--ai)}
+  .runbar button.primary{background:var(--ai);color:#fff;border-color:var(--ai);box-shadow:0 0 18px var(--ai-glow)}
+  .runbar button:disabled{opacity:.4;cursor:not-allowed}
+  .counter{font-size:12.5px;color:var(--hint);margin-left:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge"><span class="dot"></span> Powered by Spring AI · RAG</span>
+  <h1>AI Workflow Assistant <span class="grad">— ask your approvals anything</span></h1>
+  <p class="sub">A natural-language layer over the workflow engine. It grounds every answer in the request's real data and audit trail using <b>Retrieval-Augmented Generation</b> — no hallucinated approvals, every claim cited to a source row.</p>
+
+  <!-- Pipeline -->
+  <div class="pipe" id="pipe">
+    <div class="node" data-k="q"><div class="ic">💬</div><div class="t">Question</div><div class="d">natural language</div></div>
+    <div class="node" data-k="embed"><div class="ic">🧬</div><div class="t">Embed</div><div class="d">Spring AI</div></div>
+    <div class="node" data-k="retrieve"><div class="ic">🔎</div><div class="t">Retrieve</div><div class="d">pgvector</div></div>
+    <div class="node" data-k="augment"><div class="ic">🧩</div><div class="t">Augment</div><div class="d">+ context</div></div>
+    <div class="node" data-k="answer"><div class="ic">🤖</div><div class="t">Generate</div><div class="d">grounded answer</div></div>
+  </div>
+
+  <div class="runbar">
+    <button id="prev">‹ Back</button>
+    <button id="next" class="primary">Next question ›</button>
+    <button id="auto">▶ Auto play</button>
+    <button id="reset">Reset</button>
+    <span class="counter" id="counter"></span>
+  </div>
+
+  <div class="demo">
+    <!-- Chat -->
+    <div class="chat">
+      <h2>🤖 Assistant</h2>
+      <div class="stream" id="stream"></div>
+      <div class="asks" id="asks"></div>
+    </div>
+
+    <!-- Side: retrieval + stack -->
+    <div class="side">
+      <div class="panel">
+        <h3>🔎 Retrieved context (RAG)</h3>
+        <div id="rets">
+          <div class="ret" data-r="logs"><div class="src">wf_step_logs</div><div class="txt">audit rows — who acted, when, action</div></div>
+          <div class="ret" data-r="inst"><div class="src">wf_instances</div><div class="txt">current step + status of the run</div></div>
+          <div class="ret" data-r="actors"><div class="src">wf_step_actors</div><div class="txt">who is assigned right now</div></div>
+          <div class="ret" data-r="policy"><div class="src">policy_docs</div><div class="txt">approval rules, embedded</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>⚙️ Stack</h3>
+        <div class="stack">
+          <span class="tech"><b>Spring AI</b></span>
+          <span class="tech">RAG</span>
+          <span class="tech"><b>pgvector</b></span>
+          <span class="tech">PostgreSQL</span>
+          <span class="tech">Spring Boot</span>
+          <span class="tech">Java</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature strip -->
+  <div class="foot">
+    <h3>Why AI here</h3>
+    <div class="grid2">
+      <div class="feat"><div class="ic">🎯</div><div class="t">Grounded, not guessed</div><div class="d">RAG retrieves the request's real rows before answering, so responses reflect actual state — every claim is cited to a source table.</div></div>
+      <div class="feat"><div class="ic">🗣️</div><div class="t">Plain-language queries</div><div class="d">"Why is this pending?" · "Who approved it?" — no SQL, no digging through audit logs.</div></div>
+      <div class="feat"><div class="ic">📚</div><div class="t">Policy-aware</div><div class="d">Approval rules are embedded too, so the assistant can reason about whether an action is allowed.</div></div>
+      <div class="feat"><div class="ic">🔌</div><div class="t">Drop-in layer</div><div class="d">Reads the same <code>wf_*</code> tables the engine already writes — no schema changes, pure add-on.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const Q = [
+  {
+    q:"Why is request #4821 still pending?",
+    hits:["logs","inst","actors"],
+    a:"Request #4821 is on the <b>Director Review</b> step, status <b>ACTIVE</b>. The Manager approved it earlier; it's now waiting on the assigned Director, who hasn't acted yet.",
+    cite:"wf_instances (current step) · wf_step_logs (manager APPROVE) · wf_step_actors (director assigned)"
+  },
+  {
+    q:"Who has approved this so far?",
+    hits:["logs"],
+    a:"Two approvals recorded: the <b>Employee</b> submitted it, then the <b>Manager</b> approved it 2 steps ago. No rejections. The Director's decision is outstanding.",
+    cite:"wf_step_logs (2 APPROVE rows, ordered by acted_at)"
+  },
+  {
+    q:"Can this leave be approved under policy?",
+    hits:["policy","inst"],
+    a:"Yes — the request is 4 days, within the employee's remaining balance, and under the 5-day threshold that would require HR sign-off. Policy allows the Director to approve directly.",
+    cite:"policy_docs (leave thresholds) · wf_instances (request context)"
+  },
+  {
+    q:"What happens if the Director is on leave?",
+    hits:["actors","policy"],
+    a:"The step can be reassigned to an <b>acting Director</b> — the original assignment is deactivated and the stand-in added. The audit log records whoever actually acts, so accountability is preserved.",
+    cite:"wf_step_actors (reassignment pattern) · policy_docs (delegation rule)"
+  }
+];
+
+const stream=document.getElementById("stream");
+const asks=document.getElementById("asks");
+const pipeNodes=[...document.querySelectorAll("#pipe .node")];
+const retEls=[...document.querySelectorAll(".ret")];
+let busy=false, idx=0;
+
+function buildAsks(){
+  asks.innerHTML="";
+  Q.forEach((item,n)=>{
+    const b=document.createElement("button");
+    b.className="ask"; b.textContent=item.q;
+    b.onclick=()=>run(n,b);
+    asks.appendChild(b);
+  });
+}
+buildAsks();
+
+function litPipe(k){ pipeNodes.forEach(n=>n.classList.toggle("lit",n.dataset.k===k)); }
+function clearPipe(){ pipeNodes.forEach(n=>n.classList.remove("lit")); }
+function litRets(hits){ retEls.forEach(r=>r.classList.toggle("hit",hits.includes(r.dataset.r))); }
+function clearRets(){ retEls.forEach(r=>r.classList.remove("hit")); }
+
+function addUser(t){ const d=document.createElement("div"); d.className="msg user"; d.textContent=t; stream.appendChild(d); }
+function addTyping(){ const d=document.createElement("div"); d.className="msg ai"; d.id="typing";
+  d.innerHTML='<div class="who">🤖 Assistant</div><div class="typing"><i></i><i></i><i></i></div>'; stream.appendChild(d); return d; }
+function addAI(item){
+  const d=document.createElement("div"); d.className="msg ai";
+  d.innerHTML='<div class="who">🤖 Assistant · grounded</div><div>'+item.a+'</div>'+
+    '<div class="cited">📎 Sources: <b>'+item.cite+'</b></div>';
+  stream.appendChild(d);
+}
+function trim(){ while(stream.children.length>6) stream.removeChild(stream.firstChild); }
+
+async function run(n,btn){
+  if(busy) return; busy=true;
+  [...document.querySelectorAll(".ask")].forEach(b=>b.disabled=true);
+  const item=Q[n];
+  addUser(item.q); trim();
+
+  const seq=["q","embed","retrieve","augment","answer"];
+  for(const k of seq){ litPipe(k); if(k==="retrieve"){ litRets(item.hits); } await wait(520); }
+
+  const ty=addTyping(); trim();
+  await wait(700);
+  ty.remove(); addAI(item); trim();
+
+  await wait(400); clearPipe();
+  [...document.querySelectorAll(".ask")].forEach(b=>b.disabled=false);
+  busy=false;
+}
+
+function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ── Next / Back / Auto / Reset stepping ───────────────────────────
+let cursor=-1, autoTimer=null;
+const counter=document.getElementById("counter");
+function updateCounter(){ counter.textContent = cursor<0 ? (Q.length+" questions") : ("Question "+(cursor+1)+" of "+Q.length); }
+
+async function stepNext(){
+  if(busy) return;
+  if(cursor>=Q.length-1) return;
+  cursor++; updateCounter();
+  document.getElementById("prev").disabled=false;
+  if(cursor>=Q.length-1) document.getElementById("next").disabled=true;
+  await run(cursor);
+}
+function stepReset(){
+  stopAuto();
+  cursor=-1; busy=false;
+  stream.innerHTML=""; clearPipe(); clearRets();
+  [...document.querySelectorAll(".ask")].forEach(b=>b.disabled=false);
+  document.getElementById("prev").disabled=true;
+  document.getElementById("next").disabled=false;
+  intro(); updateCounter();
+}
+async function stepBack(){
+  if(busy) return;
+  if(cursor<=0){ stepReset(); return; }
+  // replay up to cursor-1 quickly (no animation), then show that answer
+  cursor--; updateCounter();
+  stream.innerHTML=""; clearPipe(); clearRets();
+  intro();
+  for(let n=0;n<=cursor;n++){ addUser(Q[n].q); addAI(Q[n]); }
+  litRets(Q[cursor].hits); trim2();
+  document.getElementById("next").disabled=false;
+  document.getElementById("prev").disabled=(cursor<=0);
+}
+function trim2(){ while(stream.children.length>7) stream.removeChild(stream.firstChild); }
+
+function stopAuto(){ if(autoTimer){ clearInterval(autoTimer); autoTimer=null; document.getElementById("auto").textContent="▶ Auto play"; } }
+
+document.getElementById("next").onclick=()=>{ stopAuto(); stepNext(); };
+document.getElementById("prev").onclick=()=>{ stopAuto(); stepBack(); };
+document.getElementById("reset").onclick=stepReset;
+document.getElementById("auto").onclick=()=>{
+  if(autoTimer){ stopAuto(); return; }
+  if(cursor>=Q.length-1) stepReset();
+  document.getElementById("auto").textContent="⏸ Pause";
+  autoTimer=setInterval(async()=>{
+    if(cursor>=Q.length-1){ stopAuto(); return; }
+    if(!busy) await stepNext();
+  },1200);
+};
+
+function intro(){
+  addAI({a:"Hi — I'm grounded in this system's live workflow data. Ask me about any request and I'll answer from its real audit trail, citing the source rows. Press “Next question” or a pill below. 👇",cite:"wf_step_logs · wf_instances · wf_step_actors · policy_docs"});
+}
+
+// make pill clicks also advance the cursor so counter stays in sync
+const origRun=run;
+run=async function(n,btn){ cursor=n; updateCounter();
+  document.getElementById("prev").disabled=(cursor<=0);
+  document.getElementById("next").disabled=(cursor>=Q.length-1);
+  await origRun(n,btn);
+};
+
+// init
+intro(); updateCounter();
+</script>
+</body>
+</html>
